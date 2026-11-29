@@ -41,19 +41,57 @@ def add_state_abbr(census, mortality):
 
 
 def add_fips_to_shipments(shipments, census):
-    """Match ARCOS county names to Census FIPS; unmatched names are dropped."""
+    """Match ARCOS county names to Census FIPS and report unmatched records."""
     crosswalk = census.drop_duplicates("county_fips")[
         ["county_fips", "state_abbr", "county_name"]
     ]
     crosswalk = crosswalk.assign(key=crosswalk["county_name"].map(normalize_county))
     shipments = shipments.assign(key=shipments["BUYER_COUNTY"].map(normalize_county))
-    shipments = shipments.merge(
+
+    # Keep unmatched rows temporarily so we can inspect them.
+    matched = shipments.merge(
         crosswalk,
         left_on=["BUYER_STATE", "key"],
         right_on=["state_abbr", "key"],
+        how="left",
         validate="many_to_one",
+        indicator=True,
     )
-    return shipments[["county_fips", "year", "MME"]].rename(columns={"MME": "mme"})
+
+    unmatched = matched[matched["_merge"] == "left_only"]
+
+    total_mme = matched["MME"].sum()
+    unmatched_mme = unmatched["MME"].sum()
+
+    print("\nARCOS FIPS Matching Summary")
+    print(f"Unmatched rows: {len(unmatched):,}")
+    print(f"Unmatched MME: {unmatched_mme:,.2f}")
+    print(
+        f"MME successfully matched: " f"{(1 - unmatched_mme / total_mme):.2%}"
+        if total_mme > 0
+        else "No MME available"
+    )
+
+    if not unmatched.empty:
+        print("\nUnmatched county names:")
+        print(
+            unmatched[["BUYER_STATE", "BUYER_COUNTY"]]
+            .drop_duplicates()
+            .to_string(index=False)
+        )
+
+    # Check unmatched shipments in our treatment states.
+    for state in ["FL", "WA"]:
+        state_unmatched = unmatched[unmatched["BUYER_STATE"] == state]
+        print(
+            f"{state} unmatched: {len(state_unmatched)} rows, "
+            f"{state_unmatched['MME'].sum():,.2f} MME"
+        )
+
+    # Preserve the original behavior: drop unmatched counties.
+    matched = matched[matched["_merge"] == "both"]
+
+    return matched[["county_fips", "year", "MME"]].rename(columns={"MME": "mme"})
 
 
 def merge_panel(census, shipments, mortality):
@@ -71,15 +109,28 @@ def merge_panel(census, shipments, mortality):
 
 
 def add_outcomes(panel, mortality):
-    """Add the mortality coverage flag and per-capita outcomes."""
+    """Add coverage flags and calculate per-capita outcomes."""
     panel["mortality_in_coverage"] = panel["year"].between(2003, 2015) & panel[
         "county_fips"
     ].isin(mortality["county_fips"])
+
     panel["overdose_reported"] = panel["overdose_reported"].fillna(False).astype(bool)
+
+    # Identify years covered by the ARCOS shipments dataset.
+    panel["shipments_in_coverage"] = panel["year"].between(2006, 2019)
+
+    # Fill missing shipments with zero only within ARCOS coverage years.
+    panel.loc[
+        panel["shipments_in_coverage"] & panel["mme"].isna(),
+        "mme",
+    ] = 0
+
+    # Calculate per-capita outcomes.
     panel["mme_per_capita"] = panel["mme"] / panel["population"]
     panel["overdose_deaths_per_100k"] = (
         panel["overdose_deaths"] / panel["population"] * 100_000
     )
+
     return panel
 
 
@@ -88,6 +139,19 @@ def main():
     shipments = pd.read_parquet("shipments_county_year.parquet")
     mortality = pd.read_parquet("mortality_county_year.parquet")
     mortality = mortality.rename(columns={"fips": "county_fips"})
+
+    # Harmonize Shannon County / Oglala Lakota County FIPS.
+    # Census uses 46113 before 2010 and 46102 from 2010 onward.
+    # Mortality uses 46113 throughout 2003-2015.
+    mortality.loc[
+        (mortality["county_fips"] == "46113") & (mortality["year"].between(2010, 2015)),
+        "county_fips",
+    ] = "46102"
+
+    # Verify that FIPS harmonization does not create duplicate county-years.
+    assert not mortality.duplicated(
+        ["county_fips", "year"]
+    ).any(), "Duplicate mortality county-years after FIPS harmonization"
 
     census = add_state_abbr(census, mortality)
     shipments = add_fips_to_shipments(shipments, census)
