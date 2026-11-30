@@ -30,6 +30,9 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DATA_PATH = PROJECT_ROOT / "merged_county_year.parquet"
 
 POLICY_YEARS = {"FL": 2010, "WA": 2012}
+# Florida's 2010 is a transition year and is excluded from the main DiD,
+# so it is also excluded from the pre/post comparison here.
+TRANSITION_YEARS = {"FL": 2010}
 
 merged = pd.read_parquet(DATA_PATH)
 
@@ -92,6 +95,7 @@ large = county_pop.loc[county_pop["above_250k"], "county_fips"]
 
 for state, year in POLICY_YEARS.items():
     sub = mort[(mort["state_abbr"] == state) & (mort["county_fips"].isin(large))].copy()
+    sub = sub[sub["year"] != TRANSITION_YEARS.get(state)]
     sub["period"] = sub["year"].map(lambda y: "pre" if y < year else "post")
     print(f"\n3. {state} (policy year {year}), counties >= 250k:")
     print("  Counties:", sorted(sub["county_name"].unique()))

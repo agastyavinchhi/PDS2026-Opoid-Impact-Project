@@ -39,6 +39,9 @@ if not SOURCE_DIR.is_dir():
 OVERDOSE_CODES = ["D1", "D2", "D3", "D4"]
 MAX_HIDDEN_PER_CODE = 9  # a suppressed code has at most 9 deaths
 POLICY_YEARS = {"FL": 2010, "WA": 2012}
+# Florida's 2010 is a transition year and is excluded from the main DiD,
+# so it is also excluded from the pre/post comparison here.
+TRANSITION_YEARS = {"FL": 2010}
 
 # --- Raw CDC rows, one row per county-year-cause code ---
 files = sorted(SOURCE_DIR.glob("Underlying Cause of Death, *.txt"))
@@ -92,6 +95,7 @@ def summarize(threshold):
 
     for state, year in POLICY_YEARS.items():
         sub = grid[grid["state_abbr"] == state].copy()
+        sub = sub[sub["year"] != TRANSITION_YEARS.get(state)]
         sub["period"] = sub["year"].map(lambda y: "pre" if y < year else "post")
         print(f"\n{state} (policy year {year}):")
         print(sub.groupby("period").apply(bound, include_groups=False).to_string())
