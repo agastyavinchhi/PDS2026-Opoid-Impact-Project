@@ -56,13 +56,21 @@ def analyze_state(df, state, policy_year, threshold):
         (df["state_abbr"] == state) & (df["avg_population"] >= threshold)
     ].copy()
 
+    # Exclude Florida's 2010 transition year.
+    if state == "FL":
+        state_df = state_df[state_df["year"] != 2010].copy()
+
     state_df["period"] = state_df["year"].apply(
         lambda year: "Pre" if year < policy_year else "Post"
     )
 
     county_count = state_df["county_fips"].nunique()
 
-    all_state = df[df["state_abbr"] == state]
+    # Use the same years in the population coverage denominator.
+    all_state = df[df["state_abbr"] == state].copy()
+    if state == "FL":
+        all_state = all_state[all_state["year"] != 2010]
+
     population_coverage = state_df["population"].sum() / all_state["population"].sum()
 
     report_rates = state_df.groupby("period")["overdose_reported"].mean().to_dict()
