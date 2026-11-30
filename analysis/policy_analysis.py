@@ -17,7 +17,7 @@ POLICIES = {
         "policy_year": 2010,
         "exclude_policy_year": True,
         "controls": {
-            "shipments": ["PA", "DE", "TN"],
+            "shipments": ["PA", "DE", "ME"],
             "mortality": ["PA", "CO", "OK"],
         },
     },

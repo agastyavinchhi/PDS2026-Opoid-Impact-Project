@@ -22,7 +22,7 @@ POLICIES = {
         "year": 2010,
         "controls": {
             "shipments": {
-                "Main": ["PA", "DE", "TN"],
+                "Main": ["PA", "DE", "ME"],
                 "Alternative": ["PA", "RI", "DE"],
             },
             "mortality": {

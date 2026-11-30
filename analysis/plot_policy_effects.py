@@ -20,7 +20,7 @@ POLICIES = {
     "FL": {
         "year": 2010,
         "controls": {
-            "shipments": ["PA", "DE", "TN"],
+            "shipments": ["PA", "DE", "ME"],
             "mortality": ["PA", "CO", "OK"],
         },
     },

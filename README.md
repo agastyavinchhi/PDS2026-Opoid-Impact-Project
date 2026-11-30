@@ -51,7 +51,7 @@ Control states were selected using pre-policy trends and mortality data availabi
 
 | Analysis | Control States |
 |---|---|
-| Florida Shipments | Pennsylvania, Delaware, Tennessee |
+| Florida Shipments | Pennsylvania, Delaware, Maine |
 | Florida Mortality | Pennsylvania, Colorado, Oklahoma |
 | Washington Shipments | Arizona, Utah, California |
 | Washington Mortality | Utah, California, Colorado |
@@ -62,7 +62,7 @@ The primary analysis ends in 2015. Florida's 2010 transition year is excluded fr
 
 | State | Outcome | Pre-Post Change | DiD Estimate |
 |---|---|---:|---:|
-| Florida | Shipments | -87.238 | -533.071 |
+| Florida | Shipments | -87.238 | -485.232 |
 | Florida | Mortality | -0.213 | -5.492 |
 | Washington | Shipments | +0.624 | -64.630 |
 | Washington | Mortality | +0.514 | -1.035 |
