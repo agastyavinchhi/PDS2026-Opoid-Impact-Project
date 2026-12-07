@@ -1,7 +1,7 @@
-"""Plot preliminary policy effects with descriptive standard error bands.
+"""Plot preliminary policy effects with fitted trends and descriptive error bars.
 
 Rates are population-weighted across observed counties.
-SE bands describe county-level variability, not uncertainty in the
+Error bars describe county-level variability, not uncertainty in the
 state-level causal difference-in-differences estimate.
 """
 
@@ -115,8 +115,38 @@ def summarize_year(group):
     )
 
 
+def plot_annual_trends(ax, series, policy_year, color, label):
+    """Plot the observed annual rates and a linear fit for each period."""
+    ax.errorbar(
+        series["year"], series["rate"], yerr=series["se"],
+        fmt="o", color=color, elinewidth=0.9, capsize=2, label=label,
+    )
+    before_policy = series["year"] < policy_year
+    for period in (series[before_policy], series[~before_policy]):
+        if len(period) < 2:
+            continue
+        years = period["year"].to_numpy()
+        elapsed_years = years - years[0]
+        slope, intercept = np.polyfit(elapsed_years, period["rate"], 1)
+        ax.plot(years, intercept + slope * elapsed_years, color=color, linewidth=2)
+
+
+def add_trend_note(fig, treated, outcome):
+    """Explain the rates, fits, and error bars on the figure."""
+    note = (
+        "Dots: population-weighted annual rates. Lines: linear fits before and after the policy.\n"
+        "Bars: ±1 descriptive standard error of each annual rate across counties."
+    )
+    if treated == "FL":
+        note += " Florida's 2010 transition year is excluded."
+    if outcome == "mortality":
+        note += "\nMortality includes reporting counties with an average population of at least 250,000 in 2003–2015."
+    fig.text(0.085, 0.025, note, fontsize=9, va="bottom")
+    fig.tight_layout(rect=(0, 0.14, 1, 1))
+
+
 def plot_effect(df, treated, outcome):
-    """Plot yearly treated and control rates with one-SE bands."""
+    """Plot yearly treated and control rates and their fitted trends."""
     policy = POLICIES[treated]
     data, _ = prepare_data(df, treated, outcome)
 
@@ -133,30 +163,14 @@ def plot_effect(df, treated, outcome):
 
         color = "tab:blue" if group == "Treated" else "tab:orange"
 
-        ax.plot(
-            series["year"],
-            series["rate"],
-            marker="o",
-            linewidth=2.5,
-            color=color,
-            label=group,
-        )
-
-        ax.fill_between(
-            series["year"],
-            series["rate"] - series["se"],
-            series["rate"] + series["se"],
-            color=color,
-            alpha=0.20,
-            label=f"{group} ±1 SE",
-        )
+        plot_annual_trends(ax, series, policy["year"], color, group)
 
     ax.axvline(
         policy["year"],
         color="gray",
         linestyle="--",
         linewidth=1.5,
-        label="Policy year",
+        label=f"Policy year ({policy['year']})",
     )
 
     if treated == "FL":
@@ -182,7 +196,7 @@ def plot_effect(df, treated, outcome):
     ax.legend()
     ax.grid(alpha=0.25)
 
-    fig.tight_layout()
+    add_trend_note(fig, treated, outcome)
 
     figure_path = FIGURE_DIR / f"{treated}_{outcome}_policy_effect.png"
     table_path = TABLE_DIR / f"{treated}_{outcome}_policy_effect.csv"
