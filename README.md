@@ -117,7 +117,7 @@ The main policy-effect figures are:
 
 Pre-post figures and supporting parallel-trends diagnostics are also available in `results/figures/`.
 
-The policy-effect figures include descriptive standard error bands based on county-level variation. These bands are not confidence intervals for the causal DiD estimates.
+Each figure shows population-weighted annual averages with linear trends fitted separately before and after the policy, shaded with 95% confidence bands. Main figures also report the regression DiD estimate and its 95% confidence interval from `regression_did.py`, so run that script before the plotting scripts.
 
 ## Limitations
 

@@ -1,7 +1,8 @@
 """Generate pre-post figures for the project appendix.
 
-Figures use the same annual treated-state rates and descriptive
-standard errors as the existing policy-effect visualizations.
+Figures use the same annual treated-state rates, fitted trends and
+95% confidence bands as the policy-effect figures (run
+plot_policy_effects.py first).
 """
 
 from pathlib import Path
@@ -9,7 +10,15 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import pandas as pd
 
-from plot_policy_effects import add_trend_note, plot_annual_trends
+from plot_policy_effects import (
+    STATE_NAMES,
+    UNITS,
+    Y_LABELS,
+    add_figure_note,
+    add_policy_markers,
+    format_estimate,
+    plot_annual_trends,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 TABLE_DIR = ROOT / "results" / "tables"
@@ -34,25 +43,11 @@ def plot_pre_post(state, outcome, policy_year):
     if treated.empty:
         raise ValueError(f"No treated-state data: {state}, {outcome}")
 
-    fig, ax = plt.subplots(figsize=(9, 5))
+    fig, ax = plt.subplots(figsize=(10, 6.5))
 
-    plot_annual_trends(ax, treated, policy_year, "tab:blue", "Treated state")
-
-    ax.axvline(
-        policy_year,
-        color="gray",
-        linestyle="--",
-        linewidth=1.5,
-        label=f"Policy year ({policy_year})",
-    )
-
-    if state == "FL":
-        ax.axvspan(
-            2009.5,
-            2010.5,
-            color="gray",
-            alpha=0.08,
-        )
+    name = STATE_NAMES[state]
+    plot_annual_trends(ax, treated, policy_year, "tab:blue", name)
+    add_policy_markers(ax, state, policy_year)
 
     pre = treated[treated["year"] < policy_year]
     post = treated[treated["year"] >= policy_year]
@@ -61,20 +56,20 @@ def plot_pre_post(state, outcome, policy_year):
     post_mean = post["rate"].mean()
     change = post_mean - pre_mean
 
-    ylabel = (
-        "MME per capita"
-        if outcome == "shipments"
-        else "Reported overdose deaths per 100k"
+    measure = "opioid shipments" if outcome == "shipments" else "drug overdose deaths"
+    ax.set_title(
+        f"{name}: {measure} before and after the {policy_year} policy (no comparison states)\n"
+        f"Average {format_estimate(pre_mean, outcome)} before vs. "
+        f"{format_estimate(post_mean, outcome)} after ({UNITS[outcome]})",
+        fontsize=11.5,
     )
 
-    ax.set_title(f"{state}: Pre-Post {outcome.title()}\n" f"Mean change: {change:+.2f}")
-
     ax.set_xlabel("Year")
-    ax.set_ylabel(ylabel)
+    ax.set_ylabel(Y_LABELS[outcome])
     ax.grid(alpha=0.25)
-    ax.legend()
+    ax.legend(fontsize=9)
 
-    add_trend_note(fig, state, outcome)
+    add_figure_note(fig, state, outcome)
 
     output = FIGURE_DIR / f"{state}_{outcome}_pre_post.png"
     fig.savefig(output, dpi=200)
