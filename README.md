@@ -92,6 +92,14 @@ python analysis/plot_policy_effects.py
 python analysis/plot_pre_post.py
 ```
 
+`mortality_sample_validation.py` writes `results/tables/mortality_missingness.csv`, which documents suppressed mortality data and the county-size cutoff for every treated and control state.
+
+The drug breakdown needs the raw `arcos_all.zip` in the repository root. Its first run scans the full file (slow) and caches the result in `results/tables/mme_by_drug_state_year.csv`:
+
+```bash
+python analysis/drug_inventory.py
+```
+
 The scripts generate analysis tables and figures under:
 
 - `results/tables/`
