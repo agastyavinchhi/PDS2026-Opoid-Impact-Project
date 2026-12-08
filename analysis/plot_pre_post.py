@@ -9,6 +9,8 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import pandas as pd
 
+from plot_policy_effects import add_trend_note, plot_annual_trends
+
 ROOT = Path(__file__).resolve().parent.parent
 TABLE_DIR = ROOT / "results" / "tables"
 FIGURE_DIR = ROOT / "results" / "figures"
@@ -34,30 +36,14 @@ def plot_pre_post(state, outcome, policy_year):
 
     fig, ax = plt.subplots(figsize=(9, 5))
 
-    ax.plot(
-        treated["year"],
-        treated["rate"],
-        color="tab:blue",
-        marker="o",
-        linewidth=2.5,
-        label="Treated state",
-    )
-
-    ax.fill_between(
-        treated["year"],
-        treated["rate"] - treated["se"],
-        treated["rate"] + treated["se"],
-        color="tab:blue",
-        alpha=0.20,
-        label="Descriptive ±1 SE",
-    )
+    plot_annual_trends(ax, treated, policy_year, "tab:blue", "Treated state")
 
     ax.axvline(
         policy_year,
         color="gray",
         linestyle="--",
         linewidth=1.5,
-        label="Policy year",
+        label=f"Policy year ({policy_year})",
     )
 
     if state == "FL":
@@ -88,7 +74,7 @@ def plot_pre_post(state, outcome, policy_year):
     ax.grid(alpha=0.25)
     ax.legend()
 
-    fig.tight_layout()
+    add_trend_note(fig, state, outcome)
 
     output = FIGURE_DIR / f"{state}_{outcome}_pre_post.png"
     fig.savefig(output, dpi=200)
