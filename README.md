@@ -78,7 +78,7 @@ These results should not be interpreted as definitive causal effects.
 Install the required Python packages:
 
 ```bash
-python -m pip install pandas numpy pyarrow matplotlib
+python -m pip install pandas numpy pyarrow matplotlib statsmodels
 ```
 
 From the repository root, with `merged_county_year.parquet` available, run:
@@ -87,6 +87,7 @@ From the repository root, with `merged_county_year.parquet` available, run:
 python analysis/mortality_sample_validation.py
 python analysis/select_control_states.py
 python analysis/policy_analysis.py
+python analysis/regression_did.py
 python analysis/parallel_trends_diagnostics.py
 python analysis/plot_policy_effects.py
 python analysis/plot_pre_post.py

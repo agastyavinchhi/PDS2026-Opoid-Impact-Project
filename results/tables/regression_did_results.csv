@@ -1,0 +1,7 @@
+treated_state,outcome,sample,controls,estimate,std_error,ci_low,ci_high,p_value,counties,county_years,descriptive_did
+FL,shipments,Main,"PA, DE, ME",-483.8332,136.1203,-750.6241,-217.0423,0.0004,153,1377,-485.2316
+FL,mortality,Main (>= 250k),"PA, CO, OK",-5.5614,1.0627,-7.6441,-3.4786,0.0,48,569,-5.4923
+FL,mortality,Robustness (>= 100k),"PA, CO, OK",-5.7268,0.9377,-7.5648,-3.8889,0.0,80,868,
+WA,shipments,Main,"AZ, UT, CA",-62.155,33.8682,-128.5353,4.2254,0.0665,141,1410,-64.6303
+WA,mortality,Main (>= 250k),"UT, CA, CO",-0.9581,0.7809,-2.4886,0.5724,0.2198,42,542,-1.035
+WA,mortality,Robustness (>= 100k),"UT, CA, CO",-0.996,0.6671,-2.3036,0.3116,0.1355,64,786,
