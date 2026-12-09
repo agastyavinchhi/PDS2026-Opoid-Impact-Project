@@ -1,8 +1,10 @@
-"""Plot preliminary policy effects with fitted trends and descriptive error bars.
+"""Plot policy effects with fitted pre/post trends and 95% confidence bands.
 
-Rates are population-weighted across observed counties.
-Error bars describe county-level variability, not uncertainty in the
-state-level causal difference-in-differences estimate.
+Dots are population-weighted annual rates across observed counties.
+Lines are linear trends fitted separately before and after each policy;
+shaded bands are 95% confidence intervals for those fitted trends.
+Each figure is labelled to stand on its own and reports the regression
+DiD estimate from regression_did.py (run that script first).
 """
 
 from pathlib import Path
@@ -10,6 +12,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+import statsmodels.api as sm
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_PATH = ROOT / "merged_county_year.parquet"
@@ -34,6 +37,30 @@ POLICIES = {
 }
 
 MORTALITY_THRESHOLD = 250_000
+
+STATE_NAMES = {"FL": "Florida", "WA": "Washington"}
+
+POLICY_LABELS = {
+    "FL": "Florida policy changes begin (2010)",
+    "WA": "Washington prescribing rules take effect (2012)",
+}
+
+# One-line takeaway for each main figure.
+TITLES = {
+    ("FL", "shipments"): "Florida's opioid shipments fell after 2010 while comparison states' kept rising",
+    ("FL", "mortality"): "Overdose deaths rose much faster in comparison states than in Florida after 2010",
+    ("WA", "shipments"): "Washington's opioid shipments changed little relative to comparison states after 2012",
+    ("WA", "mortality"): "No clear change in Washington's overdose deaths relative to comparison states after 2012",
+}
+
+Y_LABELS = {
+    "shipments": "Opioid shipments\n(morphine milligram equivalents per person)",
+    "mortality": "Drug overdose deaths per 100,000 residents",
+}
+
+UNITS = {"shipments": "MME per person", "mortality": "deaths per 100,000"}
+
+REGRESSION_PATH = TABLE_DIR / "regression_did_results.csv"
 
 
 def load_data():
@@ -116,33 +143,79 @@ def summarize_year(group):
 
 
 def plot_annual_trends(ax, series, policy_year, color, label):
-    """Plot the observed annual rates and a linear fit for each period."""
-    ax.errorbar(
-        series["year"], series["rate"], yerr=series["se"],
-        fmt="o", color=color, elinewidth=0.9, capsize=2, label=label,
-    )
+    """Plot annual rates and a fitted linear trend with a 95% CI band per period."""
+    ax.scatter(series["year"], series["rate"], color=color, s=36, zorder=3, label=label)
+
     before_policy = series["year"] < policy_year
     for period in (series[before_policy], series[~before_policy]):
-        if len(period) < 2:
+        if len(period) < 3:
             continue
-        years = period["year"].to_numpy()
-        elapsed_years = years - years[0]
-        slope, intercept = np.polyfit(elapsed_years, period["rate"], 1)
-        ax.plot(years, intercept + slope * elapsed_years, color=color, linewidth=2)
+        fit = sm.OLS(period["rate"], sm.add_constant(period["year"])).fit()
+        grid = np.linspace(period["year"].min(), period["year"].max(), 50)
+        band = fit.get_prediction(sm.add_constant(grid)).summary_frame(alpha=0.05)
+        ax.plot(grid, band["mean"], color=color, linewidth=2)
+        ax.fill_between(
+            grid, band["mean_ci_lower"], band["mean_ci_upper"], color=color, alpha=0.15
+        )
 
 
-def add_trend_note(fig, treated, outcome):
-    """Explain the rates, fits, and error bars on the figure."""
-    note = (
-        "Dots: population-weighted annual rates. Lines: linear fits before and after the policy.\n"
-        "Bars: ±1 descriptive standard error of each annual rate across counties."
+def format_estimate(value, outcome):
+    """Round estimates so they are not falsely precise."""
+    return f"{value:,.0f}" if outcome == "shipments" else f"{value:,.1f}"
+
+
+def add_figure_note(fig, treated, outcome, controls=None):
+    """Explain marks, sample, and data sources at the bottom of the figure."""
+    lines = [
+        "Dots: population-weighted annual averages. Lines: linear trends fitted separately "
+        "before and after the policy; shaded bands: 95% confidence intervals.",
+    ]
+    if outcome == "shipments":
+        lines.append(
+            "Shipments: DEA ARCOS sales of 14 opioids (mainly oxycodone, methadone, buprenorphine, "
+            "fentanyl, hydrocodone, morphine)"
+        )
+        lines.append("to pharmacies, hospitals and practitioners, divided by county population (U.S. Census).")
+    else:
+        lines.append(
+            "Mortality: CDC WONDER drug-poisoning deaths of all intents. Counties averaging at least "
+            "250,000 residents (2003–2015), where"
+        )
+        lines.append("deaths are reported in nearly every year; small counties' counts are often suppressed.")
+    if controls:
+        lines.append(f"Comparison states: {controls}.")
+    if treated == "FL":
+        lines[-1] += " Florida's 2010 transition year is excluded."
+    fig.text(0.02, 0.02, "\n".join(lines), fontsize=8.5, va="bottom", color="0.25")
+    fig.tight_layout(rect=(0, 0.035 * (len(lines) + 1), 1, 1))
+
+
+def add_policy_markers(ax, treated, policy_year):
+    """Draw the policy line and, for Florida, the excluded transition year."""
+    ax.axvline(
+        policy_year,
+        color="gray",
+        linestyle="--",
+        linewidth=1.5,
+        label=POLICY_LABELS[treated],
     )
     if treated == "FL":
-        note += " Florida's 2010 transition year is excluded."
-    if outcome == "mortality":
-        note += "\nMortality includes reporting counties with an average population of at least 250,000 in 2003–2015."
-    fig.text(0.085, 0.025, note, fontsize=9, va="bottom")
-    fig.tight_layout(rect=(0, 0.14, 1, 1))
+        ax.axvspan(2009.5, 2010.5, color="gray", alpha=0.12, label="2010 transition year (excluded)")
+
+
+def regression_subtitle(treated, outcome):
+    """Regression DiD estimate and 95% CI for the main sample."""
+    results = pd.read_csv(REGRESSION_PATH)
+    row = results[
+        (results["treated_state"] == treated)
+        & (results["outcome"] == outcome)
+        & results["sample"].str.startswith("Main")
+    ].iloc[0]
+    est, low, high = (format_estimate(row[c], outcome) for c in ["estimate", "ci_low", "ci_high"])
+    return (
+        f"Difference-in-differences estimate: {est} {UNITS[outcome]} "
+        f"(95% CI {low} to {high})"
+    )
 
 
 def plot_effect(df, treated, outcome):
@@ -156,47 +229,30 @@ def plot_effect(df, treated, outcome):
         .reset_index()
     )
 
-    fig, ax = plt.subplots(figsize=(10, 6))
+    fig, ax = plt.subplots(figsize=(10, 6.5))
 
+    controls = ", ".join(policy["controls"][outcome])
+    labels = {
+        "Treated": STATE_NAMES[treated],
+        "Control": f"Comparison states ({controls})",
+    }
     for group in ["Treated", "Control"]:
         series = summary[summary["group"] == group].sort_values("year")
-
         color = "tab:blue" if group == "Treated" else "tab:orange"
+        plot_annual_trends(ax, series, policy["year"], color, labels[group])
 
-        plot_annual_trends(ax, series, policy["year"], color, group)
-
-    ax.axvline(
-        policy["year"],
-        color="gray",
-        linestyle="--",
-        linewidth=1.5,
-        label=f"Policy year ({policy['year']})",
-    )
-
-    if treated == "FL":
-        ax.axvspan(
-            2009.5,
-            2010.5,
-            color="gray",
-            alpha=0.08,
-        )
-
-    ylabel = (
-        "MME per capita"
-        if outcome == "shipments"
-        else "Reported overdose deaths per 100k"
-    )
+    add_policy_markers(ax, treated, policy["year"])
 
     ax.set_title(
-        f"{treated}: {outcome.title()} Before and After Policy\n"
-        f"Controls: {', '.join(policy['controls'][outcome])}"
+        f"{TITLES[(treated, outcome)]}\n{regression_subtitle(treated, outcome)}",
+        fontsize=11.5,
     )
     ax.set_xlabel("Year")
-    ax.set_ylabel(ylabel)
-    ax.legend()
+    ax.set_ylabel(Y_LABELS[outcome])
+    ax.legend(fontsize=9)
     ax.grid(alpha=0.25)
 
-    add_trend_note(fig, treated, outcome)
+    add_figure_note(fig, treated, outcome)
 
     figure_path = FIGURE_DIR / f"{treated}_{outcome}_policy_effect.png"
     table_path = TABLE_DIR / f"{treated}_{outcome}_policy_effect.csv"

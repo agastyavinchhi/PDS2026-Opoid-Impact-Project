@@ -78,7 +78,7 @@ These results should not be interpreted as definitive causal effects.
 Install the required Python packages:
 
 ```bash
-python -m pip install pandas numpy pyarrow matplotlib
+python -m pip install pandas numpy pyarrow matplotlib statsmodels
 ```
 
 From the repository root, with `merged_county_year.parquet` available, run:
@@ -87,9 +87,18 @@ From the repository root, with `merged_county_year.parquet` available, run:
 python analysis/mortality_sample_validation.py
 python analysis/select_control_states.py
 python analysis/policy_analysis.py
+python analysis/regression_did.py
 python analysis/parallel_trends_diagnostics.py
 python analysis/plot_policy_effects.py
 python analysis/plot_pre_post.py
+```
+
+`mortality_sample_validation.py` writes `results/tables/mortality_missingness.csv`, which documents suppressed mortality data and the county-size cutoff for every treated and control state.
+
+The drug breakdown needs the raw `arcos_all.zip` in the repository root. Its first run scans the full file (slow) and caches the result in `results/tables/mme_by_drug_state_year.csv`:
+
+```bash
+python analysis/drug_inventory.py
 ```
 
 The scripts generate analysis tables and figures under:
@@ -108,7 +117,7 @@ The main policy-effect figures are:
 
 Pre-post figures and supporting parallel-trends diagnostics are also available in `results/figures/`.
 
-The policy-effect figures include descriptive standard error bands based on county-level variation. These bands are not confidence intervals for the causal DiD estimates.
+Each figure shows population-weighted annual averages with linear trends fitted separately before and after the policy, shaded with 95% confidence bands. Main figures also report the regression DiD estimate and its 95% confidence interval from `regression_did.py`, so run that script before the plotting scripts.
 
 ## Limitations
 
